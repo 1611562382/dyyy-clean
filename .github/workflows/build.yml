@@ -17,32 +17,20 @@ jobs:
         with:
           submodules: true
 
-      - name: Check cache
-        run: |
-          echo upstream_heads=`git ls-remote https://github.com/roothide/theos | head -n 1 | cut -f 1`-`git ls-remote https://github.com/theos/sdks | head -n 1 | cut -f 1` >> $GITHUB_ENV
-
-      - name: Use cache
-        id: cache
-        uses: actions/cache@v4.2.1
-        with:
-          path: ${{ github.workspace }}/theos
-          key: ${{ runner.os }}-${{ env.upstream_heads }}
-
-      - name: Prepare Theos
+      - name: Setup Theos
         uses: Randomblock1/theos-action@v1
 
       - name: Setup GNU Make
         run: |
           echo "$(brew --prefix)/opt/make/libexec/gnubin" >> $GITHUB_PATH
 
-      - name: Build packages (rootful / rootless / roothide)
+      - name: Build packages (rootful / rootless)
         env:
           GITHUB_ACTIONS: "true"
         run: |
           rm -f packages/*
           make package FINALPACKAGE=1 -j$(sysctl -n hw.ncpu)
           make package THEOS_PACKAGE_SCHEME=rootless FINALPACKAGE=1 -j$(sysctl -n hw.ncpu)
-          make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1 -j$(sysctl -n hw.ncpu)
 
       - name: Verify no contact links in binary
         run: |
@@ -56,4 +44,5 @@ jobs:
           body: |
             Rebuilt from source with Telegram/GitHub links and contact info removed from dialogs.
             Remote config and geonames networking left untouched.
+            Built for rootful and rootless only (no roothide).
           files: packages/*.deb
