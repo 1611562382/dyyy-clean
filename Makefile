@@ -36,10 +36,10 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = DYYY
 
-DYYY_FILES = DYYY.xm DYYYFloatClearButton.xm DYYYFloatSpeedButton.m DYYYSettings.xm DYYYABTestHook.xm DYYYLongPressPanel.xm DYYYSettingsHelper.m DYYYImagePickerDelegate.m DYYYBackupPickerDelegate.m DYYYSettingViewController.m DYYYBottomAlertView.m DYYYCustomInputView.m DYYYOptionsSelectionView.m DYYYIconOptionsDialogView.m DYYYAboutDialogView.m DYYYKeywordListView.m DYYYFilterSettingsView.m DYYYConfirmCloseView.m DYYYToast.m DYYYManager.m DYYYUtils.m CityManager.m AWMSafeDispatchTimer.m $(wildcard DY778/*.m)
-DYYY_CFLAGS = -fobjc-arc -w -IDY778
-DYYY_LDFLAGS = -weak_framework AVFAudio -lobjc
-DYYY_FRAMEWORKS = CoreAudio UIKit Foundation QuartzCore WebKit AVKit AVFoundation QuickLook UserNotifications ImageIO JavaScriptCore
+DYYY_FILES = DYYY.xm DYYYFloatClearButton.xm DYYYFloatSpeedButton.m DYYYSettings.xm DYYYABTestHook.xm DYYYLongPressPanel.xm DYYYSettingsHelper.m DYYYImagePickerDelegate.m DYYYBackupPickerDelegate.m DYYYSettingViewController.m DYYYBottomAlertView.m DYYYCustomInputView.m DYYYOptionsSelectionView.m DYYYIconOptionsDialogView.m DYYYAboutDialogView.m DYYYKeywordListView.m DYYYFilterSettingsView.m DYYYConfirmCloseView.m DYYYToast.m DYYYManager.m DYYYUtils.m CityManager.m AWMSafeDispatchTimer.m $(wildcard DY778/*.m) $(shell find DYKiller -type f \( -name '*.m' -o -name '*.mm' -o -name '*.x' -o -name '*.xm' -o -name '*.c' -o -name '*.cc' -o -name '*.cpp' \) | sort)
+DYYY_CFLAGS = -fobjc-arc -w -IDY778 $(addprefix -I,$(shell find DYKiller -type d | sort)) -DDK_VERSION=@\"0.7.4\"
+DYYY_LDFLAGS = -weak_framework AVFAudio -lobjc -lz
+DYYY_FRAMEWORKS = CoreAudio UIKit Foundation QuartzCore CoreGraphics WebKit AVKit AVFoundation QuickLook UserNotifications ImageIO JavaScriptCore Photos PhotosUI UniformTypeIdentifiers AudioToolbox CoreMedia MediaToolbox Accelerate
 DYYY_LIBRARIES = sqlite3
 CXXFLAGS += -std=c++11
 CCFLAGS += -std=c++11
