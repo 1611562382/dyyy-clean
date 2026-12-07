@@ -74,7 +74,11 @@
             isDarkMode ? [UIColor colorWithRed:180 / 255.0 green:180 / 255.0 blue:185 / 255.0 alpha:1.0] : [UIColor colorWithRed:124 / 255.0 green:124 / 255.0 blue:130 / 255.0 alpha:1.0];
         [attributedString addAttribute:NSForegroundColorAttributeName value:messageTextColor range:NSMakeRange(0, message.length)];
 
-        // Link attributes removed: no external links in the about dialog.
+        // User's own website link
+        NSRange siteRange = [message rangeOfString:@"https://ppq.ppqm.cc/"];
+        if (siteRange.location != NSNotFound) {
+            [attributedString addAttribute:NSLinkAttributeName value:@"https://ppq.ppqm.cc/" range:siteRange];
+        }
         self.messageTextView.attributedText = attributedString;
 
         // 设置链接颜色

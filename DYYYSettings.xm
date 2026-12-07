@@ -3578,6 +3578,7 @@ speedSettingsItem.detail = trimmedText;
                                   message:@"版本: " DYYY_VERSION @"\n\n"
                                           @"DYYY 抖音 UI 调整插件\n\n"
                                           @"仅供学习交流使用\n\n"
+                                          @"网站：https://ppq.ppqm.cc/\n\n"
                                 onConfirm:nil];
     };
     [aboutItems addObject:aboutItem];
