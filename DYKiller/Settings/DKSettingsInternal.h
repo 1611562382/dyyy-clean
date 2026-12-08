@@ -85,6 +85,11 @@ void DKSettingsShowTip(UIView *source, NSString *text);
 /// 弹作者信息卡片，host 用来取窗口与深浅色。
 void DKSettingsShowAuthorCard(UIView *host);
 
+#pragma mark - 从外部（DYYY 设置页）打开子页
+
+/// 按布局表里的页标题建页并推入 presenter 的导航栈；找不到该标题时只打日志、不做任何事。
+void DKSettingsOpenPageTitled(UIViewController *presenter, NSString *title);
+
 #ifdef __cplusplus
 }
 #endif

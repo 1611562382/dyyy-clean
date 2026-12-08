@@ -321,6 +321,37 @@ void DKSettingsOpenMain(UIViewController *presenter) {
     DKPushPage(presenter, page);
 }
 
+// 在布局树的任意层级里按标题找子页定义。
+static DKSettingsPage *DKFindPageTitled(NSArray *rows, NSString *title) {
+    if (!title.length) return nil;
+    for (id row in rows) {
+        if ([row isKindOfClass:DKSettingsPage.class]) {
+            DKSettingsPage *page = (DKSettingsPage *)row;
+            if ([page.title isEqualToString:title]) return page;
+            DKSettingsPage *found = DKFindPageTitled(page.sections, title);
+            if (found) return found;
+        } else if ([row isKindOfClass:DKSettingsSection.class]) {
+            DKSettingsPage *found = DKFindPageTitled(((DKSettingsSection *)row).rows, title);
+            if (found) return found;
+        }
+    }
+    return nil;
+}
+
+// 合包后由 DYYY 分类页调用：把 DYKiller 的某个子页直接推进同一个导航栈。
+void DKSettingsOpenPageTitled(UIViewController *presenter, NSString *title) {
+    if (!presenter.navigationController || !title.length) return;
+    DKSettingsPage *spec = DKFindPageTitled(DKSettingsLayoutMain(), title);
+    if (!spec) {
+        NSLog(@"[DYYY] 未找到 DYKiller 页面：%@", title);
+        return;
+    }
+    AWESettingBaseViewController *page = DKSettingsBuildPage(spec);
+    if (!page) return;
+    page.hidesBottomBarWhenPushed = YES;
+    [presenter.navigationController pushViewController:page animated:YES];
+}
+
 void DKSettingsPushSections(UIViewController *presenter, NSString *title, NSArray<AWESettingSectionModel *> *sections) {
     DKSettingsPushNotedSections(presenter, title, nil, sections);
 }

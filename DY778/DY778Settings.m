@@ -43,6 +43,50 @@ static NSDictionary *DY778Range(NSString *title, NSString *key, double low, doub
 static NSDictionary *DY778Section(NSString *title, NSString *footer, NSArray *rows) {
     return @{@"title": title, @"footer": footer ?: @"", @"rows": rows};
 }
+
+// 合包去重：这些行与 DYYY 已有功能重复，合包版里不再显示，避免同一个功能出现两个开关。
+static NSSet<NSString *> *DY778DuplicateKeys(NSString *page) {
+    static NSDictionary<NSString *, NSSet<NSString *> *> *table;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        table = @{
+            // 默认倍速 / 长按倍速 → DYYY「设置默认倍速」「设置长按倍速」
+            @"playback" : [NSSet setWithArray:@[
+                @"playback.defaultEnabled", @"playback.defaultRate", @"customDefaultPlaybackRate",
+                @"playback.longPressEnabled", @"playback.longPressRate", @"customPlaybackRate"
+            ]],
+            // 收藏确认 / 关注确认 → DYYY「收藏二次确认」「关注二次确认」
+            @"confirm" : [NSSet setWithArray:@[ @"confirm.favorite", @"confirm.follow" ]],
+            // 清理全部缓存 → DYYY 主菜单「清理缓存」
+            @"cache" : [NSSet setWithArray:@[ @"cleanHostCache" ]]
+        };
+    });
+    return page ? (table[page] ?: [NSSet set]) : [NSSet set];
+}
+
+static NSArray *DY778DropDuplicateRows(NSString *page, NSArray *sections) {
+    NSSet<NSString *> *drop = DY778DuplicateKeys(page);
+    if (!drop.count || !sections.count) return sections;
+    NSMutableArray *kept = [NSMutableArray arrayWithCapacity:sections.count];
+    for (NSDictionary *section in sections) {
+        NSArray *rows = section[@"rows"];
+        NSMutableArray *rowsKept = [NSMutableArray arrayWithCapacity:rows.count];
+        for (NSDictionary *row in rows) {
+            NSString *key = row[@"key"];
+            if ([key isKindOfClass:NSString.class] && [drop containsObject:key]) continue;
+            [rowsKept addObject:row];
+        }
+        if (rowsKept.count == rows.count) {
+            [kept addObject:section];
+            continue;
+        }
+        if (!rowsKept.count) continue;  // 整段都是重复项，连分区一起去掉
+        NSMutableDictionary *copy = [section mutableCopy];
+        copy[@"rows"] = rowsKept;
+        [kept addObject:copy];
+    }
+    return kept;
+}
 @interface DY778SliderCell : UITableViewCell
 @property(nonatomic, strong) UILabel *name;
 @property(nonatomic, strong) UILabel *valueLabel;
@@ -392,6 +436,7 @@ static NSDictionary *DY778Section(NSString *title, NSString *footer, NSArray *ro
                 DY778Row(@"恢复默认设置", @"保留消息记录，关闭福袋自动参与", @"danger", @"reset", @"arrow.counterclockwise")])
         ];
     }
+    self.sections = DY778DropDuplicateRows(self.page, self.sections);
 }
 - (void)buildHeader {
     BOOL showsPreview = [@[@"time", @"recall", @"edit"] containsObject:self.page];

@@ -29,6 +29,7 @@ extern "C" {
 #endif
 void *kViewModelKey = &kViewModelKey;
 extern void DKSettingsOpenMain(UIViewController *presenter);
+extern void DKSettingsOpenPageTitled(UIViewController *presenter, NSString *title);
 #ifdef __cplusplus
 }
 #endif
@@ -214,6 +215,85 @@ static void DYYYRemoveRemoteConfigObserver(void) {
     }
 }
 %end
+
+#pragma mark - 合包页面入口（DY778 / DYKiller 的原有子页）
+
+// DY778 的子页控制器由 DY778Settings.m 实现，这里只声明形状，运行时按类名取。
+@interface DYYYHostedDY778Page : UIViewController
+- (instancetype)initWithPage:(NSString *)page;
+@end
+
+// 取当前最上层、且能 push 的控制器：可能是导航栈里的某一页，也可能是模态弹层里的页。
+static UIViewController *DYYYPageHost(void) {
+    UIViewController *vc = topView();
+    for (NSInteger guard = 0; vc && guard < 16; guard++) {
+        UIViewController *next = nil;
+        if (vc.presentedViewController) {
+            next = vc.presentedViewController;
+        } else if ([vc isKindOfClass:UINavigationController.class]) {
+            next = ((UINavigationController *)vc).topViewController;
+        } else if ([vc isKindOfClass:UITabBarController.class]) {
+            next = ((UITabBarController *)vc).selectedViewController;
+        }
+        if (!next || next == vc) break;
+        vc = next;
+    }
+    return vc;
+}
+
+// 打开 DY778 的一个原有子页：沿用 DY778 自己的导航，返回按钮和手势都是原来的。
+static void DYYYOpenDY778Page(NSString *page) {
+    Class cls = NSClassFromString(@"DY778SettingsViewController");
+    if (!cls || ![cls instancesRespondToSelector:@selector(initWithPage:)]) return;
+    DYYYHostedDY778Page *allocated = (DYYYHostedDY778Page *)[cls alloc];
+    UIViewController *controller = (UIViewController *)[allocated initWithPage:page];
+    if (!controller) return;
+    DY778PresentController(DYYYPageHost(), controller);
+}
+
+// 打开 DYKiller 的一个原有子页：按布局表里的页标题找，推到同一个导航栈。
+static void DYYYOpenDKPage(NSString *title) {
+    DKSettingsOpenPageTitled(DYYYPageHost(), title);
+}
+
+// 分类页里的「跳转入口」行，样式与 DYYY 自己的二级页入口一致。
+static AWESettingItemModel *DYYYMakeEntry(NSString *identifier, NSString *title, NSString *detail,
+                                         NSString *icon, void (^open)(void)) {
+    AWESettingItemModel *item = [[%c(AWESettingItemModel) alloc] init];
+    item.identifier = identifier;
+    item.title = title;
+    item.detail = detail ?: @"";
+    item.type = 0;
+    item.svgIconImageName = icon ?: @"ic_gearsimplify_outlined_20";
+    item.cellType = 26;
+    item.colorStyle = 0;
+    item.isEnable = YES;
+    item.cellTappedBlock = ^{
+      if (open) open();
+    };
+    return item;
+}
+
+// 写进 DY778 独立偏好域的开关（DYYY 的 createSettingItem 只会写 standardUserDefaults，不能用）。
+static AWESettingItemModel *DYYYMakeDY778Switch(NSString *identifier, NSString *title, NSString *detail,
+                                                NSString *icon, NSString *key) {
+    AWESettingItemModel *item = [[%c(AWESettingItemModel) alloc] init];
+    item.identifier = identifier;
+    item.title = title;
+    item.detail = detail ?: @"";
+    item.type = 1000;
+    item.svgIconImageName = icon;
+    item.cellType = 6;
+    item.colorStyle = 0;
+    item.isEnable = YES;
+    item.isSwitchOn = DY778Bool(key);
+    item.switchChangedBlock = ^{
+      BOOL newValue = !item.isSwitchOn;
+      item.isSwitchOn = newValue;
+      DY778Set(key, @(newValue));
+    };
+    return item;
+}
 
 #ifdef __cplusplus
 extern "C"
@@ -781,6 +861,22 @@ void showDYYYSettingsVC(UIViewController *rootVC, BOOL hasAgreed) {
       [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"过滤与屏蔽" footerTitle:@"请不要同时开启过多过滤推荐项目，这会增大视频流加载延迟。" items:filterItems]];
       [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"二次确认" items:securityItems]];
 
+      // 合包补充（DY778）：只放 DYYY 没有的。默认倍速、长按倍速已在上面「视频播放」里。
+      [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"播放增强"
+                                                              items:@[ DYYYMakeEntry(@"DYYY.DY778Playback", @"看完视频自动暂停", @"倍速设置在「视频播放」里", @"ic_playertime_outlined_20", ^{
+                                                                DYYYOpenDY778Page(@"playback");
+                                                              }) ]]];
+      // 合包补充（DY778）：收藏、关注确认已在上面「二次确认」里，这里只补点赞与评论赞踩。
+      [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"操作确认"
+                                                              items:@[ DYYYMakeEntry(@"DYYY.DY778Confirm", @"点赞与评论赞踩确认", @"收藏、关注确认在上方「二次确认」", @"ic_heart_outlined_20", ^{
+                                                                DYYYOpenDY778Page(@"confirm");
+                                                              }) ]]];
+      // 合包补充（DYKiller）：直播、热点、图文、音乐、广告在上方已能设置，这里只补更细的部分。
+      [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"推荐过滤（细分）"
+                                                              items:@[ DYYYMakeEntry(@"DYYY.DKFilter", @"商家笔记与特殊卡片", @"按卡片类型单独隐藏", @"ic_funnel_outlined_20", ^{
+                                                                DYYYOpenDKPage(@"内容过滤");
+                                                              }) ]]];
+
       // 创建并推入二级设置页面
       AWESettingBaseViewController *subVC = [DYYYSettingsHelper createSubSettingsViewController:@"基本设置" sections:sections];
       [rootVC.navigationController pushViewController:(UIViewController *)subVC animated:YES];
@@ -960,6 +1056,38 @@ void showDYYYSettingsVC(UIViewController *rootVC, BOOL hasAgreed) {
       [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"缩放与大小" items:scaleItems]];
       [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"标题自定义" items:titleItems]];
       [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"图标自定义" items:iconItems]];
+
+      // 合包补充：只放 DYYY 没有的项，重复项已在上面删干净。
+      [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"插件外观"
+                                                              items:@[
+                                                                DYYYMakeEntry(@"DYYY.DY778Appearance", @"主题与点缀色", @"只作用于插件页面", @"ic_magic_outlined_20", ^{
+                                                                  DYYYOpenDY778Page(@"appearance");
+                                                                }),
+                                                                DYYYMakeEntry(@"DYYY.DKAppearance", @"底栏图标样式与商城标题", @"首页、朋友、消息、我的标题在上方设置", @"ic_module_outlined_20", ^{
+                                                                  DYYYOpenDKPage(@"外观定制");
+                                                                })
+                                                              ]]];
+      [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"显示信息"
+                                                              items:@[
+                                                                DYYYMakeEntry(@"DYYY.DY778Time", @"聊天时间标签", @"格式、位置与颜色", @"ic_clock_outlined_20", ^{
+                                                                  DYYYOpenDY778Page(@"time");
+                                                                }),
+                                                                DYYYMakeEntry(@"DYYY.DY778LiveInfo", @"直播信息", @"推荐页在线人数、开播时长与浮层", @"ic_user_outlined_20", ^{
+                                                                  DYYYOpenDY778Page(@"liveInfo");
+                                                                }),
+                                                                DYYYMakeEntry(@"DYYY.DY778Stats", @"主页与作品数字", @"自定义本人显示数字", @"ic_text_outlined_20", ^{
+                                                                  DYYYOpenDY778Page(@"displayStats");
+                                                                })
+                                                              ]]];
+      [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"发布时间"
+                                                              items:@[ DYYYMakeEntry(@"DYYY.DKPublish", @"发布时间与地区", @"作品详情页发布时间、主页时间与地区", @"ic_clock_outlined_20", ^{
+                                                                DYYYOpenDKPage(@"发布时间与地区");
+                                                              }) ]]];
+      [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"液态玻璃"
+                                                         footerTitle:@"需要 iOS 26 及以上系统；低版本会保持原样。"
+                                                               items:@[ DYYYMakeEntry(@"DYYY.DKGlass", @"液态玻璃 (iOS26+)", @"顶栏、底栏、评论区、分享面板", @"ic_squaresplit_outlined_20", ^{
+                                                                 DYYYOpenDKPage(@"液态玻璃 (iOS26+)");
+                                                               }) ]]];
       // 创建并组织所有section
       // 创建并推入二级设置页面
       AWESettingBaseViewController *subVC = [DYYYSettingsHelper createSubSettingsViewController:@"界面设置" sections:sections];
@@ -1777,6 +1905,27 @@ void showDYYYSettingsVC(UIViewController *rootVC, BOOL hasAgreed) {
       [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"直播间界面" items:livestreamItems]];
       [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"隐藏面板功能" footerTitle:@"隐藏视频长按面板中的功能" items:modernpanels]];
       [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"隐藏长按评论功能" footerTitle:@"隐藏评论长按面板中的功能" items:commentpanel]];
+
+      // 合包补充（DYKiller）：上面已覆盖的元素不再重复，这里只补 DYYY 没有的细分区。
+      [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"精简（细分）"
+                                                         footerTitle:@"以下页面按元素逐个设置隐藏、移除或占位。"
+                                                               items:@[
+                                                                 DYYYMakeEntry(@"DYYY.DKCommentClean", @"评论区精简", @"顶部标签、分页与元素", @"ic_comment_outlined_20", ^{
+                                                                   DYYYOpenDKPage(@"评论区精简");
+                                                                 }),
+                                                                 DYYYMakeEntry(@"DYYY.DKFriendClean", @"朋友页精简", @"头像入口、关系标签与快捷回复", @"ic_user_outlined_20", ^{
+                                                                   DYYYOpenDKPage(@"朋友页精简");
+                                                                 }),
+                                                                 DYYYMakeEntry(@"DYYY.DKMessageClean", @"消息页精简", @"顶栏、列表顶部与聊天页", @"ic_msg_outlined_20", ^{
+                                                                   DYYYOpenDKPage(@"消息页精简");
+                                                                 }),
+                                                                 DYYYMakeEntry(@"DYYY.DKProfileClean", @"个人主页精简", @"访客、数据区与分页", @"ic_user_outlined_20", ^{
+                                                                   DYYYOpenDKPage(@"个人主页精简");
+                                                                 }),
+                                                                 DYYYMakeEntry(@"DYYY.DKSearchClean", @"搜索页精简", @"搜索历史、猜你想搜与榜单", @"ic_videosearch_outlined_20", ^{
+                                                                   DYYYOpenDKPage(@"搜索页精简");
+                                                                 })
+                                                               ]]];
       // 创建并推入二级设置页面
       AWESettingBaseViewController *subVC = [DYYYSettingsHelper createSubSettingsViewController:@"隐藏设置" sections:sections];
       [rootVC.navigationController pushViewController:(UIViewController *)subVC animated:YES];
@@ -2912,6 +3061,43 @@ void showDYYYSettingsVC(UIViewController *rootVC, BOOL hasAgreed) {
       [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"ABTest"
                                                          footerTitle:@"允许用户导出或导入抖音的 ABTest 配置。远程配置由 Nathalie 维护，在应用启动时自动更新远程配置。"
                                                                items:hotUpdateItems]];
+
+      // 合包补充（DY778 / DYKiller）：DYYY 没有的私信、直播与工具类功能。
+      [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"私信与聊天"
+                                                         footerTitle:@"只在本机留存，不上传；作品与媒体能否打开取决于原内容。"
+                                                               items:@[
+                                                                 DYYYMakeEntry(@"DYYY.DY778Recall", @"消息留存", @"防撤回、查看已撤回的消息", @"ic_msg_outlined_20", ^{
+                                                                   DYYYOpenDY778Page(@"recall");
+                                                                 }),
+                                                                 DYYYMakeEntry(@"DYYY.DY778Edit", @"编辑历史", @"保留原文与每次编辑", @"ic_text_outlined_20", ^{
+                                                                   DYYYOpenDY778Page(@"edit");
+                                                                 }),
+                                                                 DYYYMakeEntry(@"DYYY.DY778Radar", @"特别关注", @"可见数据变化与动态档案", @"ic_user_outlined_20", ^{
+                                                                   DYYYOpenDY778Page(@"radar");
+                                                                 }),
+                                                                 DYYYMakeEntry(@"DYYY.DY778Spark", @"聊天火花", @"按聊天自定义状态与天数", @"ic_heart_outlined_20", ^{
+                                                                   DYYYOpenDY778Page(@"spark");
+                                                                 })
+                                                               ]]];
+      [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"直播增强"
+                                                               items:@[
+                                                                 DYYYMakeEntry(@"DYYY.DY778Lucky", @"福袋助手", @"参与条件、开奖提醒与记录", @"ic_star_outlined_20", ^{
+                                                                   DYYYOpenDY778Page(@"lucky");
+                                                                 }),
+                                                                 DYYYMakeEntry(@"DYYY.DY778LiveLike", @"直播自动点赞", @"双击开始、目标次数与节奏", @"ic_heart_outlined_20", ^{
+                                                                   DYYYOpenDY778Page(@"liveLike");
+                                                                 }),
+                                                                 DYYYMakeDY778Switch(@"DYYY.DY778Fans", @"星牌查询", @"在用户主页查询消费等级与粉丝灯牌", @"ic_star_outlined_20", @"fans.enabled")
+                                                               ]]];
+      [sections addObject:[DYYYSettingsHelper createSectionWithTitle:@"插件工具"
+                                                               items:@[
+                                                                 DYYYMakeEntry(@"DYYY.DY778ListClear", @"列表清理", @"长按本人主页标签后清空对应列表", @"ic_trash_outlined_20", ^{
+                                                                   DYYYOpenDY778Page(@"listClear");
+                                                                 }),
+                                                                 DYYYMakeEntry(@"DYYY.DKTools", @"主页设置入口与调试", @"个人主页入口、检查器与范围扩展", @"ic_gearsimplify_outlined_20", ^{
+                                                                   DYYYOpenDKPage(@"插件工具");
+                                                                 })
+                                                               ]]];
       // 创建并推入二级设置页面
       AWESettingBaseViewController *subVC = [DYYYSettingsHelper createSubSettingsViewController:@"增强设置" sections:sections];
       [rootVC.navigationController pushViewController:(UIViewController *)subVC animated:YES];
@@ -3389,6 +3575,11 @@ speedSettingsItem.detail = trimmedText;
       [topVC presentViewController:documentPicker animated:YES completion:nil];
     };
     [backupItems addObject:restoreItem];
+
+    // 合包补充：DYYY 备份只备份 DYYY 自己的键，DYKiller 的备份范围不同，单列一项。
+    [backupItems addObject:DYYYMakeEntry(@"DYYY.DKBackup", @"备份 DYKiller 设置", @"导出、恢复、撤销与重置", @"ic_memorycard_outlined_20", ^{
+      DYYYOpenDKPage(@"备份工具");
+    })];
     backupSection.itemArray = backupItems;
 
     // 创建清理section
@@ -3548,6 +3739,28 @@ speedSettingsItem.detail = trimmedText;
     };
     [cleanupItems addObject:cleanCacheItem];
 
+    // 合包补充：手动清理已在上面，这里只补 DY778 的自动整理规则。
+    [cleanupItems addObject:DYYYMakeEntry(@"DYYY.DY778Cache", @"缓存自动整理", @"启动/返回时清理，按容量与天数整理", @"ic_broom_outlined", ^{
+      DYYYOpenDY778Page(@"cache");
+    })];
+
+    AWESettingItemModel *dy778ResetItem = [[%c(AWESettingItemModel) alloc] init];
+    dy778ResetItem.identifier = @"DYYY.DY778Reset";
+    dy778ResetItem.title = @"恢复 DY778 默认";
+    dy778ResetItem.detail = @"保留消息记录";
+    dy778ResetItem.type = 0;
+    dy778ResetItem.svgIconImageName = @"ic_trash_outlined_20";
+    dy778ResetItem.cellType = 26;
+    dy778ResetItem.colorStyle = 0;
+    dy778ResetItem.isEnable = YES;
+    dy778ResetItem.cellTappedBlock = ^{
+      DY778Confirm(DYYYPageHost(), @"恢复 DY778 默认", @"只恢复 DY778 自身设置，不删除已保存的消息记录。", @"恢复", YES, ^{
+        DY778ResetSettings();
+        [DYYYUtils showToast:@"DY778 设置已恢复默认"];
+      });
+    };
+    [cleanupItems addObject:dy778ResetItem];
+
     cleanupSection.itemArray = cleanupItems;
 
     // 创建关于分类
@@ -3608,35 +3821,8 @@ speedSettingsItem.detail = trimmedText;
     };
     [aboutItems addObject:licenseItem];
 
-    // 三合一：DY778 / DYKiller 入口统一挂到 DYYY 主菜单，不再在系统设置页单独注入
-    AWESettingItemModel *dy778Entry = [[%c(AWESettingItemModel) alloc] init];
-    dy778Entry.identifier = @"DYYY.DY778Entry";
-    dy778Entry.title = @"DY778 功能";
-    dy778Entry.detail = @"1.0-3";
-    dy778Entry.type = 0;
-    dy778Entry.svgIconImageName = @"ic_gearsimplify_outlined_20";
-    dy778Entry.cellType = 26;
-    dy778Entry.colorStyle = 0;
-    dy778Entry.isEnable = YES;
-    dy778Entry.cellTappedBlock = ^{
-      UIViewController *source = (rootVC.isViewLoaded && rootVC.view.window) ? rootVC : DY778TopController();
-      DY778PresentController(source, DY778SettingsController());
-    };
-    [mainItems addObject:dy778Entry];
-
-    AWESettingItemModel *dykillerEntry = [[%c(AWESettingItemModel) alloc] init];
-    dykillerEntry.identifier = @"DYYY.DYKillerEntry";
-    dykillerEntry.title = @"DYKiller 功能";
-    dykillerEntry.detail = @"0.7.4";
-    dykillerEntry.type = 0;
-    dykillerEntry.svgIconImageName = @"ic_gearsimplify_outlined_20";
-    dykillerEntry.cellType = 26;
-    dykillerEntry.colorStyle = 0;
-    dykillerEntry.isEnable = YES;
-    dykillerEntry.cellTappedBlock = ^{
-      DKSettingsOpenMain(rootVC);
-    };
-    [mainItems addObject:dykillerEntry];
+    // 合包去重：原来的「DY778 功能」「DYKiller 功能」两个集中入口已删除，
+    // 两个插件的功能已按 DYYY 的 6 个分类页逐项并入（见各分类页末尾的「合包补充」分区）。
 
     mainSection.itemArray = mainItems;
     aboutSection.itemArray = aboutItems;
