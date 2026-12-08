@@ -1496,6 +1496,8 @@
 %end
 
 %ctor {
+    // 首次打开用户协议已取消：标记恒为真，保证长按面板 hook 全部初始化
+    [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"DYYYUserAgreementAccepted"];
     if ([[NSUserDefaults standardUserDefaults] boolForKey:@"DYYYUserAgreementAccepted"]) {
         %init;
     }

@@ -312,10 +312,7 @@ static AWESettingBaseViewController *DKMakeMainPage(void) {
     return page;
 }
 
-static void DKShowSettings(UIViewController *rootVC) {
-    if (!rootVC) return;
-    DKPushPage(rootVC, DKMakeMainPage());
-}
+// 系统设置页独立入口已移除，主页面改由 DKSettingsOpenMain 从 DYYY 主菜单推入。
 
 void DKSettingsOpenMain(UIViewController *presenter) {
     if (!presenter.navigationController) return;
@@ -410,46 +407,4 @@ static AWESettingItemModel *DKOwnItemAtIndexPath(AWESettingBaseViewController *p
 
 %end
 
-// 在抖音设置主页插入 DYKiller 分区
-%hook AWESettingsViewModel
-
-- (NSArray *)sectionDataArray {
-    NSArray *sections = %orig;
-    if (![sections isKindOfClass:[NSArray class]]) return sections;
-
-    BOOL isMainPage = NO, exists = NO;
-    for (AWESettingSectionModel *s in sections) {
-        if (![s respondsToSelector:@selector(sectionHeaderTitle)]) continue;
-        if ([s.sectionHeaderTitle isEqualToString:@"账号"])    isMainPage = YES;
-        if ([s.sectionHeaderTitle isEqualToString:@"DYKiller"]) exists = YES;
-    }
-    if (!isMainPage || exists) return sections;
-
-    AWESettingItemModel *entry = [[%c(AWESettingItemModel) alloc] init];
-    entry.identifier = @"DYKiller";
-    entry.title = @"DYKiller";
-    entry.detail = DK_VERSION;
-    entry.type = 0;
-    entry.svgIconImageName = @"ic_gearsimplify_outlined_20";
-    entry.cellType = 26;               // 可点击跳转型 cell
-    entry.colorStyle = 0;
-    entry.isEnable = YES;
-
-    __weak AWESettingsViewModel *weakSelf = self;
-    entry.cellTappedBlock = ^{
-        __strong AWESettingsViewModel *s = weakSelf;
-        DKShowSettings((UIViewController *)s.controllerDelegate);
-    };
-
-    AWESettingSectionModel *newSection = [[%c(AWESettingSectionModel) alloc] init];
-    newSection.itemArray = @[ entry ];
-    newSection.type = 0;
-    newSection.sectionHeaderHeight = 40;
-    newSection.sectionHeaderTitle = @"DYKiller";
-
-    NSMutableArray *result = [NSMutableArray arrayWithArray:sections];
-    [result insertObject:newSection atIndex:0];
-    return result;
-}
-
-%end
+// 系统设置页不再单独注入 DYKiller 入口；入口统一由 DYYY 主菜单提供（见 DYYYSettings.xm）。

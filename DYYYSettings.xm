@@ -16,6 +16,7 @@
 #import "DYYYConstants.h"
 #import "DYYYSettingsHelper.h"
 #import "DYYYUtils.h"
+#import "DY778Core.h"
 
 @class DYYYIconOptionsDialogView;
 static void showIconOptionsDialog(NSString *title, UIImage *previewImage, NSString *saveFilename, void (^onClear)(void), void (^onSelect)(void));
@@ -27,6 +28,7 @@ static void showIconOptionsDialog(NSString *title, UIImage *previewImage, NSStri
 extern "C" {
 #endif
 void *kViewModelKey = &kViewModelKey;
+extern void DKSettingsOpenMain(UIViewController *presenter);
 #ifdef __cplusplus
 }
 #endif
@@ -125,8 +127,7 @@ static void DYYYRemoveRemoteConfigObserver(void) {
             targetVC = targetVC.presentedViewController;
         }
     }
-    BOOL hasAgreed = [DYYYSettingsHelper getUserDefaults:@"DYYYUserAgreementAccepted"];
-    showDYYYSettingsVC(targetVC, hasAgreed);
+    showDYYYSettingsVC(targetVC, YES);
 }
 %end
 
@@ -176,8 +177,7 @@ static void DYYYRemoveRemoteConfigObserver(void) {
             targetVC = targetVC.presentedViewController;
         }
     }
-    BOOL hasAgreed = [DYYYSettingsHelper getUserDefaults:@"DYYYUserAgreementAccepted"];
-    showDYYYSettingsVC(targetVC, hasAgreed);
+    showDYYYSettingsVC(targetVC, YES);
 }
 %end
 
@@ -219,14 +219,8 @@ static void DYYYRemoveRemoteConfigObserver(void) {
 extern "C"
 #endif
 void showDYYYSettingsVC(UIViewController *rootVC, BOOL hasAgreed) {
+    (void)hasAgreed; // 首次打开用户协议已取消
     AWESettingBaseViewController *settingsVC = [[%c(AWESettingBaseViewController) alloc] init];
-    if (!hasAgreed) {
-        [DYYYSettingsHelper showAboutDialog:@"用户协议"
-                                    message:@"本插件仅供学习交流用途\n请遵守当地法律法规\n逆向工程仅为学习目的\n请勿用于商业用途\n\n请输入\"我已阅读并同意继续使用\"以继续"
-                                  onConfirm:^{
-                                    [DYYYSettingsHelper showUserAgreementAlert];
-                                  }];
-    }
 
     // 等待视图加载并使用KVO安全访问属性
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -3613,6 +3607,37 @@ speedSettingsItem.detail = trimmedText;
                                 onConfirm:nil];
     };
     [aboutItems addObject:licenseItem];
+
+    // 三合一：DY778 / DYKiller 入口统一挂到 DYYY 主菜单，不再在系统设置页单独注入
+    AWESettingItemModel *dy778Entry = [[%c(AWESettingItemModel) alloc] init];
+    dy778Entry.identifier = @"DYYY.DY778Entry";
+    dy778Entry.title = @"DY778 功能";
+    dy778Entry.detail = @"1.0-3";
+    dy778Entry.type = 0;
+    dy778Entry.svgIconImageName = @"ic_gearsimplify_outlined_20";
+    dy778Entry.cellType = 26;
+    dy778Entry.colorStyle = 0;
+    dy778Entry.isEnable = YES;
+    dy778Entry.cellTappedBlock = ^{
+      UIViewController *source = (rootVC.isViewLoaded && rootVC.view.window) ? rootVC : DY778TopController();
+      DY778PresentController(source, DY778SettingsController());
+    };
+    [mainItems addObject:dy778Entry];
+
+    AWESettingItemModel *dykillerEntry = [[%c(AWESettingItemModel) alloc] init];
+    dykillerEntry.identifier = @"DYYY.DYKillerEntry";
+    dykillerEntry.title = @"DYKiller 功能";
+    dykillerEntry.detail = @"0.7.4";
+    dykillerEntry.type = 0;
+    dykillerEntry.svgIconImageName = @"ic_gearsimplify_outlined_20";
+    dykillerEntry.cellType = 26;
+    dykillerEntry.colorStyle = 0;
+    dykillerEntry.isEnable = YES;
+    dykillerEntry.cellTappedBlock = ^{
+      DKSettingsOpenMain(rootVC);
+    };
+    [mainItems addObject:dykillerEntry];
+
     mainSection.itemArray = mainItems;
     aboutSection.itemArray = aboutItems;
 
@@ -3649,8 +3674,7 @@ speedSettingsItem.detail = trimmedText;
         dyyyItem.isEnable = YES;
         dyyyItem.cellTappedBlock = ^{
           UIViewController *rootVC = self.controllerDelegate;
-          BOOL hasAgreed = [DYYYSettingsHelper getUserDefaults:@"DYYYUserAgreementAccepted"];
-          showDYYYSettingsVC(rootVC, hasAgreed);
+          showDYYYSettingsVC(rootVC, YES);
         };
 
         AWESettingSectionModel *newSection = [[%c(AWESettingSectionModel) alloc] init];

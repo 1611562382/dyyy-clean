@@ -7813,13 +7813,11 @@ static Class tabBarButtonClass = nil;
         return;
     }
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-      if ([[NSUserDefaults standardUserDefaults] boolForKey:@"DYYYUserAgreementAccepted"]) {
-          float defaultSpeed = [[NSUserDefaults standardUserDefaults] floatForKey:@"DYYYDefaultSpeed"];
-          if (defaultSpeed > 0 && defaultSpeed != 1) {
-              dispatch_async(dispatch_get_main_queue(), ^{
-                [self setVideoControllerPlaybackRate:defaultSpeed];
-              });
-          }
+      float defaultSpeed = [[NSUserDefaults standardUserDefaults] floatForKey:@"DYYYDefaultSpeed"];
+      if (defaultSpeed > 0 && defaultSpeed != 1) {
+          dispatch_async(dispatch_get_main_queue(), ^{
+            [self setVideoControllerPlaybackRate:defaultSpeed];
+          });
       }
       float speed = getCurrentSpeed();
       if (speed != 1.0) {
@@ -7881,13 +7879,11 @@ static Class tabBarButtonClass = nil;
         return;
     }
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-      if ([[NSUserDefaults standardUserDefaults] boolForKey:@"DYYYUserAgreementAccepted"]) {
-          float defaultSpeed = [[NSUserDefaults standardUserDefaults] floatForKey:@"DYYYDefaultSpeed"];
-          if (defaultSpeed > 0 && defaultSpeed != 1) {
-              dispatch_async(dispatch_get_main_queue(), ^{
-                [self setVideoControllerPlaybackRate:defaultSpeed];
-              });
-          }
+      float defaultSpeed = [[NSUserDefaults standardUserDefaults] floatForKey:@"DYYYDefaultSpeed"];
+      if (defaultSpeed > 0 && defaultSpeed != 1) {
+          dispatch_async(dispatch_get_main_queue(), ^{
+            [self setVideoControllerPlaybackRate:defaultSpeed];
+          });
       }
       float speed = getCurrentSpeed();
       if (speed != 1.0) {
@@ -7948,13 +7944,11 @@ static Class tabBarButtonClass = nil;
         return;
     }
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-      if ([[NSUserDefaults standardUserDefaults] boolForKey:@"DYYYUserAgreementAccepted"]) {
-          float defaultSpeed = [[NSUserDefaults standardUserDefaults] floatForKey:@"DYYYDefaultSpeed"];
-          if (defaultSpeed > 0 && defaultSpeed != 1) {
-              dispatch_async(dispatch_get_main_queue(), ^{
-                [self setVideoControllerPlaybackRate:defaultSpeed];
-              });
-          }
+      float defaultSpeed = [[NSUserDefaults standardUserDefaults] floatForKey:@"DYYYDefaultSpeed"];
+      if (defaultSpeed > 0 && defaultSpeed != 1) {
+          dispatch_async(dispatch_get_main_queue(), ^{
+            [self setVideoControllerPlaybackRate:defaultSpeed];
+          });
       }
       float speed = getCurrentSpeed();
       if (speed != 1.0) {
@@ -9286,6 +9280,8 @@ static void findTargetViewInView(UIView *view) {
     if (!DYYYGetBool(@"DYYYDisableSettingsGesture")) {
         %init(DYYYSettingsGesture);
     }
+    // 首次打开用户协议已取消：先把标记置真，确保这一批 hook 全部初始化
+    [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"DYYYUserAgreementAccepted"];
     if (DYYYGetBool(@"DYYYUserAgreementAccepted")) {
         static dispatch_once_t onceToken;
         dispatch_once(&onceToken, ^{

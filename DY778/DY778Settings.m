@@ -891,13 +891,6 @@ void DY778InstallSettingsHook(void) {
         Method method = class_getInstanceMethod(cell, update); char result[8] = {0}; if (method) method_getReturnType(method, result, sizeof(result));
         DY778RecordHook(@"设置页 · 黑白入口图标", method && method_getNumberOfArguments(method) == 2 && result[0] == 'v' && DY778Hook(cell, update, (IMP)DY778SettingIconUpdate, (IMP *)&DY778OriginalSettingIconUpdate));
     }
-    static BOOL installed; if (installed) return;
-    Class cls = NSClassFromString(@"AWESettingsViewModel"); SEL selector = NSSelectorFromString(@"sectionDataArray");
-    Method method = class_getInstanceMethod(cls, selector);
-    if (method) {
-        NSMethodSignature *signature = [NSMethodSignature signatureWithObjCTypes:method_getTypeEncoding(method)];
-        if (signature.numberOfArguments == 2 && signature.methodReturnType[0] == '@')
-            installed = DY778Hook(cls, selector, (IMP)DY778SettingsSections, &DY778OriginalSections);
-    }
-    DY778RecordHook(@"设置页 · DY778入口", installed);
+    // 系统设置页不再单独注入 DY778 入口；入口统一由 DYYY 主菜单提供（见 DYYYSettings.xm）。
+    // 保留图标 hook：只匹配标识为 DY778.Settings 的 cell，没有该入口时不会产生任何影响。
 }
